@@ -62,9 +62,9 @@ class TicketService:
         author: User,
         payload: TicketCreateInput,
     ) -> Ticket:
-        """Create a ticket using the 3-step RAG pipeline with WNF-02 graceful fallback.
+        """Create a ticket using the 3-step RAG pipeline with graceful fallback.
 
-        Pipeline order (WNF-01 < 4s):
+        Pipeline order (< 4s):
         1. Generate problem embedding (title + description).
         2. Query pgvector for top-K similar historical RAG tickets.
         3. Execute a single structured LLM call for category, priority, and advice.
@@ -97,7 +97,7 @@ class TicketService:
                 )
                 return self._ticket_repo.create(ticket)
             except AIProviderError as exc:
-                logger.warning("AI pipeline failed; switching to WNF-02 fallback: %s", exc)
+                logger.warning("AI pipeline failed; switching to graceful fallback: %s", exc)
 
         fallback_category_id = self._resolve_fallback_category_id(
             manual_category_id=payload.manual_category_id,
@@ -123,7 +123,7 @@ class TicketService:
         actor: User,
         helped: bool,
     ) -> Ticket:
-        """Record the reporter's WF-05 self-service decision after viewing AI advice."""
+        """Record the reporter's self-service decision after viewing AI advice."""
         ticket = self._require_ticket(ticket_id)
         if ticket.author_id != actor.id and actor.role != UserRole.ADMIN:
             raise TicketAccessDeniedError("Only the ticket author can confirm AI self-service.")
@@ -164,7 +164,7 @@ class TicketService:
         actor: User,
         payload: CommentCreateInput,
     ) -> Comment:
-        """Append a comment to a ticket accessible by the actor (WF-08)."""
+        """Append a comment to a ticket accessible by the actor."""
         ticket = self.get_ticket_for_user(ticket_id=ticket_id, actor=actor)
         comment = Comment(
             ticket_id=ticket.id,
@@ -174,7 +174,7 @@ class TicketService:
         return self._comment_repo.create(comment)
 
     def assign_to_self(self, *, ticket_id: int, actor: User) -> Ticket:
-        """Assign a ticket to the acting technician and move NEW tickets to IN_PROGRESS (WF-07)."""
+        """Assign a ticket to the acting technician and move NEW tickets to IN_PROGRESS."""
         self._require_staff(actor)
         ticket = self._require_ticket(ticket_id)
         ticket.assigned_to_id = actor.id
@@ -189,7 +189,7 @@ class TicketService:
         actor: User,
         payload: TicketUpdateInput,
     ) -> Ticket:
-        """Update ticket status, priority, and category (WF-07)."""
+        """Update ticket status, priority, and category."""
         self._require_staff(actor)
         ticket = self._require_ticket(ticket_id)
 
@@ -217,7 +217,7 @@ class TicketService:
         actor: User,
         payload: TicketResolveInput,
     ) -> Ticket:
-        """Save the final technician resolution and optionally index the ticket in RAG (WF-09)."""
+        """Save the final technician resolution and optionally index the ticket in RAG."""
         self._require_staff(actor)
         ticket = self._require_ticket(ticket_id)
 

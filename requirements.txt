@@ -19,3 +19,5 @@ bcrypt>=4.2.0,<5.0.0
 # AI providers (Ollama HTTP + OpenAI SDK)
 httpx>=0.28.0,<1.0.0
 openai>=1.55.0,<2.0.0
+
+starlette
