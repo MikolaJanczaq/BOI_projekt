@@ -38,7 +38,16 @@
   "ticket.created_fallback": "Zgłoszenie #{ticket_id} zostało zapisane w trybie awaryjnym (bez analizy AI) i trafiło do kolejki serwisu.",
   "ticket.resolved_by_ai": "Zgłoszenie #{ticket_id} zostało zamknięte jako rozwiązane przez AI.",
   "ticket.escalated_to_staff": "Zgłoszenie #{ticket_id} pozostaje w kolejce serwisu ze statusem Nowe.",
-  "ticket.not_found": "Zgłoszenie #{ticket_id} nie istnieje."
+  "ticket.not_found": "Zgłoszenie #{ticket_id} nie istnieje.",
+  "ticket.comment_added": "Komentarz został dodany.",
+  "ticket.comment_empty": "Treść komentarza nie może być pusta.",
+  "ticket.assigned_to_self": "Zgłoszenie #{ticket_id} zostało przypisane do Ciebie.",
+  "ticket.updated": "Parametry zgłoszenia #{ticket_id} zostały zaktualizowane.",
+  "ticket.update_invalid": "Nieprawidłowe parametry aktualizacji zgłoszenia.",
+  "ticket.resolved": "Rozwiązanie zgłoszenia #{ticket_id} zostało zapisane.",
+  "ticket.resolved_indexed": "Rozwiązanie zgłoszenia #{ticket_id} zostało zapisane i dodane do bazy wiedzy RAG.",
+  "ticket.resolved_rag_unavailable": "Rozwiązanie zgłoszenia #{ticket_id} zostało zapisane, ale indeksacja RAG nie powiodła się (usługa AI jest niedostępna).",
+  "ticket.resolve_invalid": "Wpisz treść rozwiązania końcowego (min. 5 znaków)."
 } %}
 
 {% macro role_label(value) -%}{{ ROLE_LABELS.get(value.value if value.value is defined else value, value) }}{%- endmacro %}

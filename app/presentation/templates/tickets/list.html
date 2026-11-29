@@ -88,7 +88,9 @@
           <tr>
             <td class="ps-3 text-muted fw-semibold">#{{ ticket.id }}</td>
             <td>
-              <div class="fw-semibold">{{ ticket.title }}</div>
+              <a href="/tickets/{{ ticket.id }}" class="fw-semibold text-decoration-none">
+                {{ ticket.title }}
+              </a>
               <div class="small text-muted">
                 {% if ticket.ai_fallback_used %}
                   <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
@@ -119,13 +121,14 @@
             <td class="small text-muted">
               {{ ticket.created_at.strftime("%Y-%m-%d %H:%M") if ticket.created_at else "—" }}
             </td>
-            <td class="text-end pe-3">
-              {% if ticket.ai_suggested_solution and not ticket.ai_fallback_used %}
-                <a href="/tickets/{{ ticket.id }}/ai-review" class="btn btn-sm btn-outline-info">
+            <td class="text-end pe-3 text-nowrap">
+              <a href="/tickets/{{ ticket.id }}" class="btn btn-sm btn-outline-secondary">
+                Szczegóły
+              </a>
+              {% if ticket.ai_suggested_solution and not ticket.ai_fallback_used and ticket.status == TicketStatus.NEW %}
+                <a href="/tickets/{{ ticket.id }}/ai-review" class="btn btn-sm btn-outline-info ms-1">
                   <i class="bi bi-stars me-1"></i>Porada AI
                 </a>
-              {% else %}
-                <span class="text-muted small">—</span>
               {% endif %}
             </td>
           </tr>

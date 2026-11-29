@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+{% from "_i18n.html" import priority_label, role_label, status_label %}
+
+{% block title %}Zgłoszenie #{{ ticket.id }} — IT Helpdesk AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <span class="text-muted small">Zgłoszenie #{{ ticket.id }}</span>
+    <h1 class="h4 mb-0">{{ ticket.title }}</h1>
+  </div>
+  <div class="d-flex gap-2">
+    {% if ticket.ai_suggested_solution and not ticket.ai_fallback_used and ticket.status == TicketStatus.NEW %}
+      <a href="/tickets/{{ ticket.id }}/ai-review" class="btn btn-sm btn-outline-info">
+        <i class="bi bi-stars me-1"></i>Ekran samoobsługi AI
+      </a>
+    {% endif %}
+    <a href="/tickets" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i>Wróć do listy
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="{% if current_user.role != UserRole.REPORTER %}col-lg-8{% else %}col-12{% endif %}">
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+          <span class="badge {{ ticket.status | status_badge }}">
+            {{ status_label(ticket.status) }}
+          </span>
+          <span class="badge {{ ticket.priority | priority_badge }}">
+            Priorytet: {{ priority_label(ticket.priority) }}
+          </span>
+          <span class="badge bg-light text-dark border">
+            <i class="bi bi-tag me-1"></i>{{ ticket.category.name if ticket.category else "Brak kategorii" }}
+          </span>
+          {% if ticket.ai_fallback_used %}
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+              <i class="bi bi-exclamation-triangle me-1"></i>Tryb awaryjny AI
+            </span>
+          {% endif %}
+          {% if ticket.is_indexed_in_rag %}
+            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
+              <i class="bi bi-database-check me-1"></i>Zaindeksowane w bazie RAG
+            </span>
+          {% endif %}
+        </div>
+
+        <div class="row small text-muted mb-3 g-2">
+          <div class="col-sm-6">
+            <i class="bi bi-person me-1"></i>Zgłaszający:
+            <strong class="text-dark">{{ ticket.author.full_name if ticket.author else "—" }}</strong>
+          </div>
+          <div class="col-sm-6">
+            <i class="bi bi-wrench-adjustable me-1"></i>Serwisant:
+            <strong class="text-dark">
+              {{ ticket.assigned_to.full_name if ticket.assigned_to else "Nieprzypisane" }}
+            </strong>
+          </div>
+          <div class="col-sm-6">
+            <i class="bi bi-clock me-1"></i>Utworzono:
+            {{ ticket.created_at.strftime("%Y-%m-%d %H:%M") if ticket.created_at else "—" }}
+          </div>
+          {% if ticket.resolved_at %}
+            <div class="col-sm-6">
+              <i class="bi bi-check2-circle me-1"></i>Rozwiązano:
+              {{ ticket.resolved_at.strftime("%Y-%m-%d %H:%M") }}
+            </div>
+          {% endif %}
+        </div>
+
+        <hr class="my-3">
+        <h2 class="h6 text-muted mb-2">Opis problemu</h2>
+        <div style="white-space: pre-line;">{{ ticket.description }}</div>
+      </div>
+    </div>
+
+    {% if ticket.ai_suggested_solution %}
+      <div class="card shadow-sm border-info mb-4">
+        <div class="card-header bg-info-subtle text-info-emphasis fw-semibold small">
+          <i class="bi bi-stars me-1"></i>Sugestia AI (RAG)
+        </div>
+        <div class="card-body">
+          <div style="white-space: pre-line;" class="mb-0">{{ ticket.ai_suggested_solution }}</div>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if ticket.final_resolution %}
+      <div class="card shadow-sm border-success mb-4">
+        <div class="card-header bg-success-subtle text-success-emphasis fw-semibold small d-flex justify-content-between align-items-center">
+          <span><i class="bi bi-check-circle me-1"></i>Rozwiązanie końcowe serwisu</span>
+          {% if ticket.is_indexed_in_rag %}
+            <span class="badge bg-success">Aktywne w bazie wiedzy RAG</span>
+          {% endif %}
+        </div>
+        <div class="card-body">
+          <div style="white-space: pre-line;" class="mb-0">{{ ticket.final_resolution }}</div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card shadow-sm border-0" id="comments">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-chat-left-text me-2"></i>Komentarze ({{ ticket.comments | length }})
+      </div>
+      <div class="card-body">
+        {% if ticket.comments %}
+          <div class="vstack gap-3 mb-4">
+            {% for comment in ticket.comments %}
+              <div class="border rounded p-3 bg-light">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <strong class="small">{{ comment.author.full_name if comment.author else "Użytkownik" }}</strong>
+                    {% if comment.author %}
+                      <span class="badge {{ comment.author.role | role_badge }} small">
+                        {{ role_label(comment.author.role) }}
+                      </span>
+                    {% endif %}
+                  </div>
+                  <span class="text-muted small">
+                    {{ comment.created_at.strftime("%Y-%m-%d %H:%M") if comment.created_at else "" }}
+                  </span>
+                </div>
+                <div style="white-space: pre-line;" class="mb-0">{{ comment.content }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted small mb-4">Brak komentarzy. Dodaj pierwszy wpis poniżej.</p>
+        {% endif %}
+
+        <form method="post" action="/tickets/{{ ticket.id }}/comments">
+          <div class="mb-2">
+            <label for="comment-content" class="form-label small fw-semibold">Dodaj komentarz</label>
+            <textarea
+              id="comment-content"
+              name="content"
+              rows="3"
+              class="form-control"
+              maxlength="3000"
+              placeholder="Wpisz dodatkowe informacje lub odpowiedź..."
+              required
+            ></textarea>
+          </div>
+          <div class="d-flex justify-content-end">
+            <button type="submit" class="btn btn-primary btn-sm">
+              <i class="bi bi-send me-1"></i>Wyślij komentarz
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {% if current_user.role != UserRole.REPORTER %}
+    <div class="col-lg-4">
+      <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white fw-semibold small">
+          <i class="bi bi-person-check me-1"></i>Obsługa zgłoszenia
+        </div>
+        <div class="card-body">
+          {% if ticket.assigned_to_id == current_user.id %}
+            <div class="alert alert-success py-2 px-3 small mb-0">
+              <i class="bi bi-check2 me-1"></i>Zgłoszenie jest przypisane do Ciebie.
+            </div>
+          {% else %}
+            <form method="post" action="/tickets/{{ ticket.id }}/assign" class="m-0">
+              <button type="submit" class="btn btn-outline-primary w-100 btn-sm">
+                <i class="bi bi-person-plus me-1"></i>Przypisz zgłoszenie do mnie
+              </button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white fw-semibold small">
+          <i class="bi bi-sliders me-1"></i>Zmiana parametrów
+        </div>
+        <div class="card-body">
+          <form method="post" action="/tickets/{{ ticket.id }}/update">
+            <div class="mb-2">
+              <label for="update-status" class="form-label small text-muted mb-1">Status</label>
+              <select id="update-status" name="status" class="form-select form-select-sm">
+                {% for st in TicketStatus %}
+                  <option value="{{ st.value }}" {% if ticket.status == st %}selected{% endif %}>
+                    {{ status_label(st) }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="mb-2">
+              <label for="update-priority" class="form-label small text-muted mb-1">Priorytet</label>
+              <select id="update-priority" name="priority" class="form-select form-select-sm">
+                {% for pr in TicketPriority %}
+                  <option value="{{ pr.value }}" {% if ticket.priority == pr %}selected{% endif %}>
+                    {{ priority_label(pr) }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label for="update-category" class="form-label small text-muted mb-1">Kategoria</label>
+              <select id="update-category" name="category_id" class="form-select form-select-sm">
+                <option value="">Brak</option>
+                {% for cat in categories %}
+                  <option value="{{ cat.id }}" {% if ticket.category_id == cat.id %}selected{% endif %}>
+                    {{ cat.name }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-sm w-100">
+              <i class="bi bi-save me-1"></i>Zapisz zmiany
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card shadow-sm border-success">
+        <div class="card-header bg-success-subtle text-success-emphasis fw-semibold small">
+          <i class="bi bi-check2-square me-1"></i>Zamknięcie i baza wiedzy RAG
+        </div>
+        <div class="card-body">
+          <form method="post" action="/tickets/{{ ticket.id }}/resolve">
+            <div class="mb-2">
+              <label for="final-resolution" class="form-label small text-muted mb-1">
+                Rozwiązanie końcowe
+              </label>
+              <textarea
+                id="final-resolution"
+                name="final_resolution"
+                rows="4"
+                minlength="5"
+                maxlength="5000"
+                class="form-control form-control-sm"
+                placeholder="Opisz dokładnie, jak rozwiązano problem (posłuży AI przy kolejnych zgłoszeniach)..."
+                required
+              >{{ ticket.final_resolution or '' }}</textarea>
+            </div>
+
+            <div class="form-check mb-3">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="index-in-rag"
+                name="index_in_rag"
+                value="true"
+                {% if ticket.is_indexed_in_rag or not ticket.final_resolution %}checked{% endif %}
+              >
+              <label class="form-check-label small" for="index-in-rag">
+                Zapisz w bazie wiedzy RAG
+              </label>
+            </div>
+
+            <button type="submit" class="btn btn-success btn-sm w-100">
+              <i class="bi bi-check-circle me-1"></i>Zapisz rozwiązanie
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

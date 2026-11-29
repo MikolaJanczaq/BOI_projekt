@@ -1,4 +1,4 @@
-"""Ticket web routes (Part 1: list, creation with AI/RAG, and WF-05 self-service review)."""
+"""Ticket web routes: listing, AI creation, self-service review, details, comments, and staff actions."""
 
 from enum import Enum
 from typing import TypeVar
@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Form, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import ValidationError
 
-from app.models.enums import TicketPriority, TicketStatus
+from app.models.enums import TicketPriority, TicketStatus, UserRole
 from app.models.user import User
 from app.presentation.dependencies import (
     RoleForbiddenError,
@@ -16,8 +16,14 @@ from app.presentation.dependencies import (
     get_current_user,
     get_ticket_service,
     render_template,
+    require_role,
 )
-from app.schemas.ticket import TicketCreateInput
+from app.schemas.ticket import (
+    CommentCreateInput,
+    TicketCreateInput,
+    TicketResolveInput,
+    TicketUpdateInput,
+)
 from app.services import (
     AdminService,
     TicketAccessDeniedError,
@@ -26,7 +32,6 @@ from app.services import (
 )
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
-
 
 E = TypeVar("E", bound=Enum)
 
@@ -106,7 +111,7 @@ def create_ticket_submit(
     ticket_service: TicketService = Depends(get_ticket_service),
     admin_service: AdminService = Depends(get_admin_service),
 ) -> Response:
-    """Validate input, run AI/RAG analysis (or graceful fallback), and apply PRG redirect."""
+    """Validate input, run AI/RAG analysis (or fallback), and apply PRG redirect."""
     parsed_category_id = _parse_optional_int(manual_category_id)
     try:
         payload = TicketCreateInput(
@@ -142,7 +147,7 @@ def create_ticket_submit(
             category="warning",
             ticket_id=ticket.id,
         )
-        return RedirectResponse(url="/tickets", status_code=303)
+        return RedirectResponse(url=f"/tickets/{ticket.id}", status_code=303)
 
     return RedirectResponse(url=f"/tickets/{ticket.id}/ai-review", status_code=303)
 
@@ -154,7 +159,7 @@ def ai_review_page(
     current_user: User = Depends(get_current_user),
     ticket_service: TicketService = Depends(get_ticket_service),
 ) -> Response:
-    """Display the AI/RAG self-service suggestion screen with self-service action buttons."""
+    """Display the AI/RAG self-service suggestion screen."""
     try:
         ticket = ticket_service.get_ticket_for_user(ticket_id=ticket_id, actor=current_user)
     except TicketNotFoundError:
@@ -164,7 +169,7 @@ def ai_review_page(
         raise RoleForbiddenError(str(exc)) from exc
 
     if ticket.ai_fallback_used or not ticket.ai_suggested_solution:
-        return RedirectResponse(url="/tickets", status_code=303)
+        return RedirectResponse(url=f"/tickets/{ticket.id}", status_code=303)
 
     return render_template(
         request,
@@ -182,7 +187,7 @@ def ai_review_submit(
     current_user: User = Depends(get_current_user),
     ticket_service: TicketService = Depends(get_ticket_service),
 ) -> Response:
-    """Record the reporter's self-service confirmation or escalate to the staff queue."""
+    """Record the reporter's self-service confirmation or keep the ticket in the staff queue."""
     helped = decision == "helped"
     try:
         ticket = ticket_service.apply_ai_review_decision(
@@ -201,4 +206,161 @@ def ai_review_submit(
     else:
         flash(request, "ticket.escalated_to_staff", category="info", ticket_id=ticket.id)
 
-    return RedirectResponse(url="/tickets", status_code=303)
+    return RedirectResponse(url=f"/tickets/{ticket.id}", status_code=303)
+
+
+@router.get("/{ticket_id}", response_class=HTMLResponse)
+def ticket_detail(
+    ticket_id: int,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    ticket_service: TicketService = Depends(get_ticket_service),
+    admin_service: AdminService = Depends(get_admin_service),
+) -> Response:
+    """Render ticket details, comment thread, and technician management controls."""
+    try:
+        ticket = ticket_service.get_ticket_for_user(ticket_id=ticket_id, actor=current_user)
+    except TicketNotFoundError:
+        flash(request, "ticket.not_found", category="danger", ticket_id=ticket_id)
+        return RedirectResponse(url="/tickets", status_code=303)
+    except TicketAccessDeniedError as exc:
+        raise RoleForbiddenError(str(exc)) from exc
+
+    categories = (
+        admin_service.list_categories(active_only=True)
+        if current_user.role in (UserRole.TECHNICIAN, UserRole.ADMIN)
+        else []
+    )
+    if ticket.category and all(cat.id != ticket.category.id for cat in categories):
+        categories.append(ticket.category)
+
+    return render_template(
+        request,
+        "tickets/detail.html",
+        current_user=current_user,
+        context={
+            "ticket": ticket,
+            "categories": categories,
+        },
+    )
+
+
+@router.post("/{ticket_id}/comments")
+def add_comment_submit(
+    ticket_id: int,
+    request: Request,
+    content: str = Form(default=""),
+    current_user: User = Depends(get_current_user),
+    ticket_service: TicketService = Depends(get_ticket_service),
+) -> Response:
+    """Append a comment to the ticket discussion thread."""
+    try:
+        payload = CommentCreateInput(content=content)
+    except ValidationError:
+        flash(request, "ticket.comment_empty", category="danger")
+        return RedirectResponse(url=f"/tickets/{ticket_id}#comments", status_code=303)
+
+    try:
+        ticket_service.add_comment(
+            ticket_id=ticket_id,
+            actor=current_user,
+            payload=payload,
+        )
+    except TicketNotFoundError:
+        flash(request, "ticket.not_found", category="danger", ticket_id=ticket_id)
+        return RedirectResponse(url="/tickets", status_code=303)
+    except TicketAccessDeniedError as exc:
+        raise RoleForbiddenError(str(exc)) from exc
+
+    flash(request, "ticket.comment_added", category="success")
+    return RedirectResponse(url=f"/tickets/{ticket_id}#comments", status_code=303)
+
+
+@router.post("/{ticket_id}/assign")
+def assign_ticket_submit(
+    ticket_id: int,
+    request: Request,
+    current_user: User = Depends(require_role(UserRole.TECHNICIAN, UserRole.ADMIN)),
+    ticket_service: TicketService = Depends(get_ticket_service),
+) -> Response:
+    """Assign a ticket to the currently logged-in staff member."""
+    try:
+        ticket = ticket_service.assign_to_self(ticket_id=ticket_id, actor=current_user)
+    except TicketNotFoundError:
+        flash(request, "ticket.not_found", category="danger", ticket_id=ticket_id)
+        return RedirectResponse(url="/tickets", status_code=303)
+
+    flash(request, "ticket.assigned_to_self", category="success", ticket_id=ticket.id)
+    return RedirectResponse(url=f"/tickets/{ticket.id}", status_code=303)
+
+
+@router.post("/{ticket_id}/update")
+def update_ticket_submit(
+    ticket_id: int,
+    request: Request,
+    status: str = Form(...),
+    priority: str = Form(...),
+    category_id: str | None = Form(default=None),
+    current_user: User = Depends(require_role(UserRole.TECHNICIAN, UserRole.ADMIN)),
+    ticket_service: TicketService = Depends(get_ticket_service),
+) -> Response:
+    """Update ticket status, priority, and category from the technician panel."""
+    try:
+        payload = TicketUpdateInput(
+            status=TicketStatus(status),
+            priority=TicketPriority(priority),
+            category_id=_parse_optional_int(category_id),
+        )
+        ticket = ticket_service.update_ticket(
+            ticket_id=ticket_id,
+            actor=current_user,
+            payload=payload,
+        )
+    except TicketNotFoundError:
+        flash(request, "ticket.not_found", category="danger", ticket_id=ticket_id)
+        return RedirectResponse(url="/tickets", status_code=303)
+    except (ValueError, ValidationError):
+        flash(request, "ticket.update_invalid", category="danger")
+        return RedirectResponse(url=f"/tickets/{ticket_id}", status_code=303)
+
+    flash(request, "ticket.updated", category="success", ticket_id=ticket.id)
+    return RedirectResponse(url=f"/tickets/{ticket.id}", status_code=303)
+
+
+@router.post("/{ticket_id}/resolve")
+def resolve_ticket_submit(
+    ticket_id: int,
+    request: Request,
+    final_resolution: str = Form(default=""),
+    index_in_rag: bool = Form(default=False),
+    current_user: User = Depends(require_role(UserRole.TECHNICIAN, UserRole.ADMIN)),
+    ticket_service: TicketService = Depends(get_ticket_service),
+) -> Response:
+    """Record the final technician resolution and optionally index the ticket in RAG."""
+    try:
+        payload = TicketResolveInput(
+            final_resolution=final_resolution,
+            index_in_rag=index_in_rag,
+        )
+    except ValidationError:
+        flash(request, "ticket.resolve_invalid", category="danger")
+        return RedirectResponse(url=f"/tickets/{ticket_id}", status_code=303)
+
+    try:
+        ticket = ticket_service.resolve_ticket(
+            ticket_id=ticket_id,
+            actor=current_user,
+            payload=payload,
+        )
+    except TicketNotFoundError:
+        flash(request, "ticket.not_found", category="danger", ticket_id=ticket_id)
+        return RedirectResponse(url="/tickets", status_code=303)
+
+    if payload.index_in_rag and ticket.is_indexed_in_rag:
+        flash(request, "ticket.resolved_indexed", category="success", ticket_id=ticket.id)
+    elif payload.index_in_rag and not ticket.is_indexed_in_rag:
+        flash(request, "ticket.resolved_rag_unavailable", category="warning", ticket_id=ticket.id)
+    else:
+        flash(request, "ticket.resolved", category="success", ticket_id=ticket.id)
+
+    return RedirectResponse(url=f"/tickets/{ticket.id}", status_code=303)
