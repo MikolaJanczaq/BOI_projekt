@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Kategorie — Panel Administratora{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Panel Administratora — Kategorie zgłoszeń</h1>
+    <p class="text-muted small mb-0">
+      Słownik aktywnych kategorii używanych przez klasyfikację AI oraz formularz zgłoszeń.
+    </p>
+  </div>
+  <ul class="nav nav-pills nav-sm">
+    <li class="nav-item">
+      <a class="nav-link" href="/admin/users">
+        <i class="bi bi-people me-1"></i>Użytkownicy
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link active" href="/admin/categories">
+        <i class="bi bi-tags me-1"></i>Kategorie
+      </a>
+    </li>
+  </ul>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-header bg-white fw-semibold small">
+    <i class="bi bi-folder-plus me-1"></i>Dodaj nową kategorię
+  </div>
+  <div class="card-body">
+    <form method="post" action="/admin/categories" class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label for="cat-name" class="form-label small text-muted mb-1">Nazwa kategorii</label>
+        <input
+          type="text"
+          id="cat-name"
+          name="name"
+          maxlength="100"
+          class="form-control form-control-sm"
+          placeholder="np. Bezpieczeństwo i incydenty"
+          required
+        >
+      </div>
+      <div class="col-md-6">
+        <label for="cat-description" class="form-label small text-muted mb-1">Opis</label>
+        <input
+          type="text"
+          id="cat-description"
+          name="description"
+          class="form-control form-control-sm"
+          placeholder="Krótki opis zakresu kategorii..."
+        >
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-primary btn-sm w-100">
+          <i class="bi bi-plus-circle me-1"></i>Dodaj
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th scope="col" class="ps-3">#</th>
+          <th scope="col">Nazwa i opis (edycja)</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="text-end pe-3">Aktywność</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for category in categories %}
+          <tr class="{% if not category.is_active %}table-light text-muted{% endif %}">
+            <td class="ps-3 fw-semibold">#{{ category.id }}</td>
+            <td>
+              <form method="post" action="/admin/categories/{{ category.id }}/edit" class="row g-2 align-items-center m-0">
+                <div class="col-md-4">
+                  <input
+                    type="text"
+                    name="name"
+                    value="{{ category.name }}"
+                    maxlength="100"
+                    class="form-control form-control-sm"
+                    required
+                  >
+                </div>
+                <div class="col-md-6">
+                  <input
+                    type="text"
+                    name="description"
+                    value="{{ category.description }}"
+                    class="form-control form-control-sm"
+                  >
+                </div>
+                <div class="col-md-2">
+                  <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+                    Zapisz
+                  </button>
+                </div>
+              </form>
+            </td>
+            <td>
+              {% if category.is_active %}
+                <span class="badge bg-success">Aktywna</span>
+              {% else %}
+                <span class="badge bg-secondary">Nieaktywna</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-3 text-nowrap">
+              <form method="post" action="/admin/categories/{{ category.id }}/toggle-active" class="d-inline m-0">
+                {% if category.is_active %}
+                  <button type="submit" class="btn btn-sm btn-outline-warning">
+                    Dezaktywuj
+                  </button>
+                {% else %}
+                  <button type="submit" class="btn btn-sm btn-outline-success">
+                    Aktywuj
+                  </button>
+                {% endif %}
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

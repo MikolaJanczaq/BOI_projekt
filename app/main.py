@@ -18,6 +18,7 @@ from app.presentation.dependencies import (
     flash,
     render_template,
 )
+from app.presentation.routers.admin_router import router as admin_router
 from app.presentation.routers.auth_router import router as auth_router
 from app.presentation.routers.ticket_router import router as ticket_router
 
@@ -90,3 +91,4 @@ def healthcheck() -> dict[str, str | int]:
 
 app.include_router(auth_router)
 app.include_router(ticket_router)
+app.include_router(admin_router)

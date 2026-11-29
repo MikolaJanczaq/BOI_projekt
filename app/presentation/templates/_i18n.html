@@ -47,7 +47,25 @@
   "ticket.resolved": "Rozwiązanie zgłoszenia #{ticket_id} zostało zapisane.",
   "ticket.resolved_indexed": "Rozwiązanie zgłoszenia #{ticket_id} zostało zapisane i dodane do bazy wiedzy RAG.",
   "ticket.resolved_rag_unavailable": "Rozwiązanie zgłoszenia #{ticket_id} zostało zapisane, ale indeksacja RAG nie powiodła się (usługa AI jest niedostępna).",
-  "ticket.resolve_invalid": "Wpisz treść rozwiązania końcowego (min. 5 znaków)."
+  "ticket.resolve_invalid": "Wpisz treść rozwiązania końcowego (min. 5 znaków).",
+  "admin.user_created": "Utworzono konto użytkownika {email}.",
+  "admin.user_email_exists": "Użytkownik o takim adresie e-mail już istnieje.",
+  "admin.password_too_short": "Hasło musi mieć co najmniej 6 znaków.",
+  "admin.password_too_long": "Hasło przekracza maksymalny limit 72 bajtów.",
+  "admin.user_invalid_input": "Nieprawidłowe dane konta użytkownika.",
+  "admin.user_not_found": "Wybrany użytkownik nie istnieje.",
+  "admin.cannot_demote_self": "Nie możesz odebrać sobie roli Administratora.",
+  "admin.cannot_deactivate_self": "Nie możesz zablokować własnego konta.",
+  "admin.user_role_updated": "Zmieniono rolę użytkownika {email}.",
+  "admin.user_activated": "Odblokowano konto użytkownika {email}.",
+  "admin.user_deactivated": "Zablokowano konto użytkownika {email}.",
+  "admin.category_created": "Dodano nową kategorię „{name}”.",
+  "admin.category_updated": "Zaktualizowano kategorię „{name}”.",
+  "admin.category_activated": "Aktywowano kategorię „{name}”.",
+  "admin.category_deactivated": "Dezaktywowano kategorię „{name}”.",
+  "admin.category_exists": "Kategoria o tej nazwie już istnieje.",
+  "admin.category_not_found": "Wybrana kategoria nie istnieje.",
+  "admin.category_invalid_input": "Nazwa kategorii nie może być pusta."
 } %}
 
 {% macro role_label(value) -%}{{ ROLE_LABELS.get(value.value if value.value is defined else value, value) }}{%- endmacro %}
