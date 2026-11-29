@@ -11,7 +11,11 @@ from app.models.ticket import Ticket
 from app.models.user import User
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.comment_repository import CommentRepository
-from app.repositories.ticket_repository import TicketRepository
+from app.repositories.ticket_repository import (
+    SortDirection,
+    TicketRepository,
+    TicketSortField,
+)
 from app.schemas.ai import AIAnalysisResult, SimilarTicketDTO
 from app.schemas.ticket import (
     CommentCreateInput,
@@ -141,13 +145,17 @@ class TicketService:
         actor: User,
         status: TicketStatus | None = None,
         priority: TicketPriority | None = None,
+        sort_by: TicketSortField = TicketSortField.CREATED_AT,
+        sort_dir: SortDirection = SortDirection.DESC,
     ) -> list[Ticket]:
-        """Return tickets visible to the actor (own tickets for REPORTER, all for staff)."""
+        """Return filtered and sorted tickets visible to the actor."""
         author_filter = actor.id if actor.role == UserRole.REPORTER else None
         return self._ticket_repo.list_tickets(
             author_id=author_filter,
             status=status,
             priority=priority,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
         )
 
     def get_ticket_for_user(self, *, ticket_id: int, actor: User) -> Ticket:

@@ -30,6 +30,7 @@ from app.services import (
     TicketNotFoundError,
     TicketService,
 )
+from app.services.ticket_service import SortDirection, TicketSortField
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
@@ -61,17 +62,32 @@ def list_tickets(
     request: Request,
     status: str | None = Query(default=None),
     priority: str | None = Query(default=None),
+    sort_by: str | None = Query(default=None),
+    sort_dir: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     ticket_service: TicketService = Depends(get_ticket_service),
 ) -> Response:
-    """Display role-scoped tickets with optional status and priority filters."""
+    """Display role-scoped tickets with optional filtering and whitelisted sorting."""
     parsed_status = _parse_enum_filter(TicketStatus, status)
     parsed_priority = _parse_enum_filter(TicketPriority, priority)
+    parsed_sort_by = _parse_enum_filter(TicketSortField, sort_by) or TicketSortField.CREATED_AT
+    parsed_sort_dir = _parse_enum_filter(SortDirection, sort_dir) or SortDirection.DESC
+
+    available_sort_fields = [
+        field
+        for field in TicketSortField
+        if current_user.role != UserRole.REPORTER
+        or field not in (TicketSortField.AUTHOR, TicketSortField.ASSIGNED_TO)
+    ]
+    if parsed_sort_by not in available_sort_fields:
+        parsed_sort_by = TicketSortField.CREATED_AT
 
     tickets = ticket_service.list_tickets_for_user(
         actor=current_user,
         status=parsed_status,
         priority=parsed_priority,
+        sort_by=parsed_sort_by,
+        sort_dir=parsed_sort_dir,
     )
     return render_template(
         request,
@@ -81,6 +97,10 @@ def list_tickets(
             "tickets": tickets,
             "selected_status": parsed_status.value if parsed_status else "",
             "selected_priority": parsed_priority.value if parsed_priority else "",
+            "selected_sort_by": parsed_sort_by.value,
+            "selected_sort_dir": parsed_sort_dir.value,
+            "sort_fields": available_sort_fields,
+            "sort_directions": list(SortDirection),
         },
     )
 

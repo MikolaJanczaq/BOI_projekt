@@ -1,11 +1,52 @@
 """SQLAlchemy repository for Ticket queries and pgvector cosine similarity RAG search."""
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload, selectinload
+from enum import StrEnum
 
+from sqlalchemy import case, select
+from sqlalchemy.orm import Session, aliased, joinedload, selectinload
+
+from app.models.category import Category
 from app.models.comment import Comment
 from app.models.enums import TicketPriority, TicketStatus
 from app.models.ticket import Ticket
+from app.models.user import User
+
+
+class TicketSortField(StrEnum):
+    """Whitelisted ticket columns supported for list sorting."""
+
+    ID = "id"
+    CATEGORY = "category"
+    STATUS = "status"
+    PRIORITY = "priority"
+    AUTHOR = "author"
+    ASSIGNED_TO = "assigned_to"
+    CREATED_AT = "created_at"
+
+
+class SortDirection(StrEnum):
+    """Ordering direction for list queries."""
+
+    ASC = "asc"
+    DESC = "desc"
+
+
+_STATUS_ORDER = case(
+    (Ticket.status == TicketStatus.NEW, 1),
+    (Ticket.status == TicketStatus.IN_PROGRESS, 2),
+    (Ticket.status == TicketStatus.RESOLVED_BY_AI, 3),
+    (Ticket.status == TicketStatus.RESOLVED, 4),
+    (Ticket.status == TicketStatus.CLOSED, 5),
+    else_=99,
+)
+
+_PRIORITY_ORDER = case(
+    (Ticket.priority == TicketPriority.LOW, 1),
+    (Ticket.priority == TicketPriority.MEDIUM, 2),
+    (Ticket.priority == TicketPriority.HIGH, 3),
+    (Ticket.priority == TicketPriority.CRITICAL, 4),
+    else_=0,
+)
 
 
 class TicketRepository:
@@ -36,8 +77,10 @@ class TicketRepository:
         priority: TicketPriority | None = None,
         category_id: int | None = None,
         assigned_to_id: int | None = None,
+        sort_by: TicketSortField = TicketSortField.CREATED_AT,
+        sort_dir: SortDirection = SortDirection.DESC,
     ) -> list[Ticket]:
-        """Return filtered tickets ordered newest-first with eager-loaded relations."""
+        """Return filtered and sorted tickets with eager-loaded relations."""
         stmt = select(Ticket).options(
             joinedload(Ticket.author),
             joinedload(Ticket.assigned_to),
@@ -54,7 +97,31 @@ class TicketRepository:
         if assigned_to_id is not None:
             stmt = stmt.where(Ticket.assigned_to_id == assigned_to_id)
 
-        stmt = stmt.order_by(Ticket.created_at.desc(), Ticket.id.desc())
+        if sort_by == TicketSortField.CATEGORY:
+            stmt = stmt.outerjoin(Category, Ticket.category_id == Category.id)
+            primary_expr = Category.name
+        elif sort_by == TicketSortField.AUTHOR:
+            author_alias = aliased(User)
+            stmt = stmt.outerjoin(author_alias, Ticket.author_id == author_alias.id)
+            primary_expr = author_alias.full_name
+        elif sort_by == TicketSortField.ASSIGNED_TO:
+            assignee_alias = aliased(User)
+            stmt = stmt.outerjoin(assignee_alias, Ticket.assigned_to_id == assignee_alias.id)
+            primary_expr = assignee_alias.full_name
+        else:
+            sort_column_map = {
+                TicketSortField.ID: Ticket.id,
+                TicketSortField.STATUS: _STATUS_ORDER,
+                TicketSortField.PRIORITY: _PRIORITY_ORDER,
+                TicketSortField.CREATED_AT: Ticket.created_at,
+            }
+            primary_expr = sort_column_map[sort_by]
+
+        if sort_dir == SortDirection.ASC:
+            stmt = stmt.order_by(primary_expr.asc().nulls_last(), Ticket.id.asc())
+        else:
+            stmt = stmt.order_by(primary_expr.desc().nulls_last(), Ticket.id.desc())
+
         return list(self._db.scalars(stmt).unique().all())
 
     def create(self, ticket: Ticket) -> Ticket:

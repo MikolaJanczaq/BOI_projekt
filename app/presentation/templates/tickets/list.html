@@ -1,7 +1,28 @@
 {% extends "base.html" %}
-{% from "_i18n.html" import priority_label, status_label %}
+{% from "_i18n.html" import priority_label, sort_dir_label, sort_field_label, status_label %}
 
 {% block title %}Zgłoszenia — IT Helpdesk AI{% endblock %}
+
+{% macro sort_header(field_name, label) %}
+  {%- set is_active = (selected_sort_by == field_name) -%}
+  {%- set next_dir = "asc" if (is_active and selected_sort_dir == "desc") else "desc" -%}
+  {%- set query_parts = [] -%}
+  {%- if selected_status %}{% set _ = query_parts.append("status=" ~ selected_status) %}{% endif -%}
+  {%- if selected_priority %}{% set _ = query_parts.append("priority=" ~ selected_priority) %}{% endif -%}
+  {%- set _ = query_parts.append("sort_by=" ~ field_name) -%}
+  {%- set _ = query_parts.append("sort_dir=" ~ next_dir) -%}
+  <a
+    href="/tickets?{{ query_parts | join('&') }}"
+    class="text-decoration-none text-dark d-inline-flex align-items-center gap-1"
+  >
+    <span>{{ label }}</span>
+    {% if is_active %}
+      <i class="bi bi-arrow-{{ 'up' if selected_sort_dir == 'asc' else 'down' }} text-primary small"></i>
+    {% else %}
+      <i class="bi bi-arrow-down-up text-muted opacity-50 small"></i>
+    {% endif %}
+  </a>
+{% endmacro %}
 
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
@@ -15,9 +36,9 @@
     </h1>
     <p class="text-muted small mb-0">
       {% if current_user.role == UserRole.REPORTER %}
-        Lista Twoich zgłoszeń serwisowych i ich bieżący status.
+        Lista Twoich zgłoszeń serwisowych z możliwością filtrowania i sortowania.
       {% else %}
-        Wszystkie zgłoszenia w systemie z możliwością filtrowania po statusie i priorytecie.
+        Wszystkie zgłoszenia w systemie z możliwością filtrowania i sortowania.
       {% endif %}
     </p>
   </div>
@@ -29,10 +50,10 @@
 <div class="card shadow-sm border-0 mb-4">
   <div class="card-body py-3">
     <form method="get" action="/tickets" class="row g-2 align-items-end">
-      <div class="col-sm-5 col-md-4">
+      <div class="col-6 col-md-3 col-lg-2">
         <label for="filter-status" class="form-label small text-muted mb-1">Status</label>
         <select id="filter-status" name="status" class="form-select form-select-sm">
-          <option value="">Wszystkie statusy</option>
+          <option value="">Wszystkie</option>
           {% for st in TicketStatus %}
             <option value="{{ st.value }}" {% if selected_status == st.value %}selected{% endif %}>
               {{ status_label(st) }}
@@ -41,10 +62,10 @@
         </select>
       </div>
 
-      <div class="col-sm-5 col-md-4">
+      <div class="col-6 col-md-3 col-lg-2">
         <label for="filter-priority" class="form-label small text-muted mb-1">Priorytet</label>
         <select id="filter-priority" name="priority" class="form-select form-select-sm">
-          <option value="">Wszystkie priorytety</option>
+          <option value="">Wszystkie</option>
           {% for pr in TicketPriority %}
             <option value="{{ pr.value }}" {% if selected_priority == pr.value %}selected{% endif %}>
               {{ priority_label(pr) }}
@@ -53,12 +74,34 @@
         </select>
       </div>
 
-      <div class="col-sm-2 col-md-4 d-flex gap-2">
+      <div class="col-6 col-md-3 col-lg-3">
+        <label for="sort-by" class="form-label small text-muted mb-1">Sortuj według</label>
+        <select id="sort-by" name="sort_by" class="form-select form-select-sm">
+          {% for field in sort_fields %}
+            <option value="{{ field.value }}" {% if selected_sort_by == field.value %}selected{% endif %}>
+              {{ sort_field_label(field) }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3 col-lg-2">
+        <label for="sort-dir" class="form-label small text-muted mb-1">Kolejność</label>
+        <select id="sort-dir" name="sort_dir" class="form-select form-select-sm">
+          {% for direction in sort_directions %}
+            <option value="{{ direction.value }}" {% if selected_sort_dir == direction.value %}selected{% endif %}>
+              {{ sort_dir_label(direction) }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12 col-lg-3 d-flex gap-2">
         <button type="submit" class="btn btn-sm btn-outline-primary">
-          <i class="bi bi-funnel me-1"></i>Filtruj
+          <i class="bi bi-funnel me-1"></i>Zastosuj
         </button>
-        {% if selected_status or selected_priority %}
-          <a href="/tickets" class="btn btn-sm btn-outline-secondary">Wyczyść</a>
+        {% if selected_status or selected_priority or selected_sort_by != "created_at" or selected_sort_dir != "desc" %}
+          <a href="/tickets" class="btn btn-sm btn-outline-secondary">Resetuj</a>
         {% endif %}
       </div>
     </form>
@@ -70,16 +113,16 @@
     <table class="table table-hover align-middle mb-0">
       <thead class="table-light">
         <tr>
-          <th scope="col" class="ps-3">#</th>
+          <th scope="col" class="ps-3 text-nowrap">{{ sort_header("id", "#") }}</th>
           <th scope="col">Temat</th>
-          <th scope="col">Kategoria</th>
-          <th scope="col">Status</th>
-          <th scope="col">Priorytet</th>
+          <th scope="col" class="text-nowrap">{{ sort_header("category", "Kategoria") }}</th>
+          <th scope="col" class="text-nowrap">{{ sort_header("status", "Status") }}</th>
+          <th scope="col" class="text-nowrap">{{ sort_header("priority", "Priorytet") }}</th>
           {% if current_user.role != UserRole.REPORTER %}
-            <th scope="col">Zgłaszający</th>
-            <th scope="col">Serwisant</th>
+            <th scope="col" class="text-nowrap">{{ sort_header("author", "Zgłaszający") }}</th>
+            <th scope="col" class="text-nowrap">{{ sort_header("assigned_to", "Serwisant") }}</th>
           {% endif %}
-          <th scope="col">Utworzono</th>
+          <th scope="col" class="text-nowrap">{{ sort_header("created_at", "Utworzono") }}</th>
           <th scope="col" class="text-end pe-3">Akcje</th>
         </tr>
       </thead>

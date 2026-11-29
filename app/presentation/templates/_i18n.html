@@ -27,6 +27,21 @@
   "disabled": "AI: Wyłączone (WNF-02)"
 } %}
 
+{% set SORT_FIELD_LABELS = {
+  "created_at": "Data utworzenia",
+  "id": "Numer (#)",
+  "category": "Kategoria",
+  "priority": "Priorytet",
+  "status": "Status",
+  "author": "Zgłaszający",
+  "assigned_to": "Serwisant"
+} %}
+
+{% set SORT_DIR_LABELS = {
+  "desc": "Malejąco",
+  "asc": "Rosnąco"
+} %}
+
 {% set MESSAGES = {
   "auth.invalid_credentials": "Nieprawidłowy adres e-mail lub hasło.",
   "auth.account_disabled": "Twoje konto zostało zablokowane przez administratora.",
@@ -72,6 +87,8 @@
 {% macro status_label(value) -%}{{ STATUS_LABELS.get(value.value if value.value is defined else value, value) }}{%- endmacro %}
 {% macro priority_label(value) -%}{{ PRIORITY_LABELS.get(value.value if value.value is defined else value, value) }}{%- endmacro %}
 {% macro ai_provider_label(code) -%}{{ AI_PROVIDER_LABELS.get(code, code) }}{%- endmacro %}
+{% macro sort_field_label(value) -%}{{ SORT_FIELD_LABELS.get(value.value if value.value is defined else value, value) }}{%- endmacro %}
+{% macro sort_dir_label(value) -%}{{ SORT_DIR_LABELS.get(value.value if value.value is defined else value, value) }}{%- endmacro %}
 
 {% macro t(code, params=None) -%}
   {%- set template_text = MESSAGES.get(code, code) -%}
