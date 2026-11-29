@@ -1,0 +1,51 @@
+{# Frontend Polish localization dictionary & macros for English domain enums and backend message codes. #}
+
+{% set ROLE_LABELS = {
+  "REPORTER": "Zgłaszający",
+  "TECHNICIAN": "Serwisant",
+  "ADMIN": "Administrator"
+} %}
+
+{% set STATUS_LABELS = {
+  "NEW": "Nowe",
+  "IN_PROGRESS": "W trakcie",
+  "RESOLVED_BY_AI": "Rozwiązane przez AI",
+  "RESOLVED": "Rozwiązane",
+  "CLOSED": "Zamknięte"
+} %}
+
+{% set PRIORITY_LABELS = {
+  "LOW": "Niski",
+  "MEDIUM": "Średni",
+  "HIGH": "Wysoki",
+  "CRITICAL": "Krytyczny"
+} %}
+
+{% set AI_PROVIDER_LABELS = {
+  "ollama": "AI: Ollama (DEV)",
+  "openai": "AI: OpenAI (DEMO)",
+  "disabled": "AI: Wyłączone (WNF-02)"
+} %}
+
+{% set MESSAGES = {
+  "auth.invalid_credentials": "Nieprawidłowy adres e-mail lub hasło.",
+  "auth.account_disabled": "Twoje konto zostało zablokowane przez administratora.",
+  "auth.login_success": "Zalogowano jako {name}.",
+  "auth.logout_success": "Wylogowano pomyślnie.",
+  "auth.login_required": "Zaloguj się, aby uzyskać dostęp do tej strony.",
+  "auth.forbidden": "Twoja rola nie posiada uprawnień do tej sekcji."
+} %}
+
+{% macro role_label(value) -%}{{ ROLE_LABELS.get(value.value if value.value is defined else value, value) }}{%- endmacro %}
+{% macro status_label(value) -%}{{ STATUS_LABELS.get(value.value if value.value is defined else value, value) }}{%- endmacro %}
+{% macro priority_label(value) -%}{{ PRIORITY_LABELS.get(value.value if value.value is defined else value, value) }}{%- endmacro %}
+{% macro ai_provider_label(code) -%}{{ AI_PROVIDER_LABELS.get(code, code) }}{%- endmacro %}
+
+{% macro t(code, params=None) -%}
+  {%- set template_text = MESSAGES.get(code, code) -%}
+  {%- if params -%}
+    {{ template_text.format(**params) }}
+  {%- else -%}
+    {{ template_text }}
+  {%- endif -%}
+{%- endmacro %}

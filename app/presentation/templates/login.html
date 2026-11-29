@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_i18n.html" import t %}
+
+{% block title %}Logowanie — IT Helpdesk AI{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+  <div class="col-md-6 col-lg-5">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <div class="text-center mb-4">
+          <i class="bi bi-shield-lock text-primary fs-1"></i>
+          <h1 class="h4 mt-2 mb-1">Logowanie do systemu</h1>
+          <p class="text-muted small mb-0">IT Helpdesk z asystentem AI i bazą wiedzy RAG</p>
+        </div>
+
+        {% if error_code %}
+        <div class="alert alert-danger" role="alert">
+          <i class="bi bi-exclamation-triangle me-1"></i>{{ t(error_code) }}
+        </div>
+        {% endif %}
+
+        <form method="post" action="/login" novalidate>
+          <div class="mb-3">
+            <label for="email" class="form-label">Adres e-mail</label>
+            <input
+              type="email"
+              class="form-control"
+              id="email"
+              name="email"
+              value="{{ submitted_email or '' }}"
+              placeholder="jan.kowalski@helpdesk.local"
+              required
+              autofocus
+            >
+          </div>
+
+          <div class="mb-4">
+            <label for="password" class="form-label">Hasło</label>
+            <input
+              type="password"
+              class="form-control"
+              id="password"
+              name="password"
+              placeholder="Wpisz hasło"
+              required
+            >
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-box-arrow-in-right me-1"></i>Zaloguj się
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card border-0 bg-white shadow-sm mt-3">
+      <div class="card-body py-3 px-4 small text-muted">
+        <div class="fw-semibold text-dark mb-2">
+          <i class="bi bi-key me-1"></i>Konta testowe (po uruchomieniu <code>scripts.seed</code>):
+        </div>
+        <ul class="mb-0 ps-3">
+          <li><strong>Administrator:</strong> <code>admin@helpdesk.local</code> / <code>Admin123!</code></li>
+          <li><strong>Serwisant:</strong> <code>serwisant@helpdesk.local</code> / <code>Serwis123!</code></li>
+          <li><strong>Zgłaszający:</strong> <code>jan.kowalski@helpdesk.local</code> / <code>User123!</code></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
