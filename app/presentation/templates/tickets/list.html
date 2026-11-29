@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% from "_i18n.html" import priority_label, status_label %}
+
+{% block title %}Zgłoszenia — IT Helpdesk AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h1 class="h4 mb-1">
+      {% if current_user.role == UserRole.REPORTER %}
+        Moje zgłoszenia
+      {% else %}
+        Kolejka zgłoszeń IT
+      {% endif %}
+    </h1>
+    <p class="text-muted small mb-0">
+      {% if current_user.role == UserRole.REPORTER %}
+        Lista Twoich zgłoszeń serwisowych i ich bieżący status.
+      {% else %}
+        Wszystkie zgłoszenia w systemie z możliwością filtrowania po statusie i priorytecie.
+      {% endif %}
+    </p>
+  </div>
+  <a href="/tickets/new" class="btn btn-primary">
+    <i class="bi bi-plus-circle me-1"></i>Nowe zgłoszenie
+  </a>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body py-3">
+    <form method="get" action="/tickets" class="row g-2 align-items-end">
+      <div class="col-sm-5 col-md-4">
+        <label for="filter-status" class="form-label small text-muted mb-1">Status</label>
+        <select id="filter-status" name="status" class="form-select form-select-sm">
+          <option value="">Wszystkie statusy</option>
+          {% for st in TicketStatus %}
+            <option value="{{ st.value }}" {% if selected_status == st.value %}selected{% endif %}>
+              {{ status_label(st) }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-sm-5 col-md-4">
+        <label for="filter-priority" class="form-label small text-muted mb-1">Priorytet</label>
+        <select id="filter-priority" name="priority" class="form-select form-select-sm">
+          <option value="">Wszystkie priorytety</option>
+          {% for pr in TicketPriority %}
+            <option value="{{ pr.value }}" {% if selected_priority == pr.value %}selected{% endif %}>
+              {{ priority_label(pr) }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-sm-2 col-md-4 d-flex gap-2">
+        <button type="submit" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-funnel me-1"></i>Filtruj
+        </button>
+        {% if selected_status or selected_priority %}
+          <a href="/tickets" class="btn btn-sm btn-outline-secondary">Wyczyść</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th scope="col" class="ps-3">#</th>
+          <th scope="col">Temat</th>
+          <th scope="col">Kategoria</th>
+          <th scope="col">Status</th>
+          <th scope="col">Priorytet</th>
+          {% if current_user.role != UserRole.REPORTER %}
+            <th scope="col">Zgłaszający</th>
+            <th scope="col">Serwisant</th>
+          {% endif %}
+          <th scope="col">Utworzono</th>
+          <th scope="col" class="text-end pe-3">Akcje</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ticket in tickets %}
+          <tr>
+            <td class="ps-3 text-muted fw-semibold">#{{ ticket.id }}</td>
+            <td>
+              <div class="fw-semibold">{{ ticket.title }}</div>
+              <div class="small text-muted">
+                {% if ticket.ai_fallback_used %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                    <i class="bi bi-exclamation-triangle me-1"></i>Tryb awaryjny AI
+                  </span>
+                {% elif ticket.is_indexed_in_rag %}
+                  <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
+                    <i class="bi bi-database-check me-1"></i>W bazie RAG
+                  </span>
+                {% endif %}
+              </div>
+            </td>
+            <td>{{ ticket.category.name if ticket.category else "Brak" }}</td>
+            <td>
+              <span class="badge {{ ticket.status | status_badge }}">
+                {{ status_label(ticket.status) }}
+              </span>
+            </td>
+            <td>
+              <span class="badge {{ ticket.priority | priority_badge }}">
+                {{ priority_label(ticket.priority) }}
+              </span>
+            </td>
+            {% if current_user.role != UserRole.REPORTER %}
+              <td class="small">{{ ticket.author.full_name if ticket.author else "—" }}</td>
+              <td class="small">{{ ticket.assigned_to.full_name if ticket.assigned_to else "Nieprzypisane" }}</td>
+            {% endif %}
+            <td class="small text-muted">
+              {{ ticket.created_at.strftime("%Y-%m-%d %H:%M") if ticket.created_at else "—" }}
+            </td>
+            <td class="text-end pe-3">
+              {% if ticket.ai_suggested_solution and not ticket.ai_fallback_used %}
+                <a href="/tickets/{{ ticket.id }}/ai-review" class="btn btn-sm btn-outline-info">
+                  <i class="bi bi-stars me-1"></i>Porada AI
+                </a>
+              {% else %}
+                <span class="text-muted small">—</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="9" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+              Brak zgłoszeń spełniających wybrane kryteria.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

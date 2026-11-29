@@ -19,6 +19,7 @@ from app.presentation.dependencies import (
     render_template,
 )
 from app.presentation.routers.auth_router import router as auth_router
+from app.presentation.routers.ticket_router import router as ticket_router
 
 STATIC_DIR = Path(__file__).resolve().parent / "presentation" / "static"
 
@@ -88,3 +89,4 @@ def healthcheck() -> dict[str, str | int]:
 
 
 app.include_router(auth_router)
+app.include_router(ticket_router)

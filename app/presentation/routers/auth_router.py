@@ -18,18 +18,12 @@ router = APIRouter(tags=["auth"])
 
 @router.get("/", response_class=HTMLResponse)
 def root_entry(
-    request: Request,
     current_user: User | None = Depends(get_optional_current_user),
 ) -> Response:
-    """Redirect anonymous users to /login or show the authenticated start view."""
+    """Redirect anonymous users to /login and authenticated users to /tickets."""
     if current_user is None:
         return RedirectResponse(url="/login", status_code=303)
-    return render_template(
-        request,
-        "base.html",
-        current_user=current_user,
-        context={"show_welcome_panel": True},
-    )
+    return RedirectResponse(url="/tickets", status_code=303)
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -39,7 +33,7 @@ def login_page(
 ) -> Response:
     """Render the login form or redirect already authenticated users."""
     if current_user is not None:
-        return RedirectResponse(url="/", status_code=303)
+        return RedirectResponse(url="/tickets", status_code=303)
     return render_template(request, "login.html")
 
 
@@ -77,7 +71,7 @@ def login_submit(
     request.session.clear()
     request.session[SESSION_USER_ID_KEY] = user.id
     flash(request, "auth.login_success", category="success", name=user.full_name)
-    return RedirectResponse(url="/", status_code=303)
+    return RedirectResponse(url="/tickets", status_code=303)
 
 
 @router.post("/logout")

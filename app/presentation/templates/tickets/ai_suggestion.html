@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_i18n.html" import priority_label, status_label %}
+
+{% block title %}Porada AI — Zgłoszenie #{{ ticket.id }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <span class="text-muted small">Zgłoszenie #{{ ticket.id }}</span>
+        <h1 class="h4 mb-0">{{ ticket.title }}</h1>
+      </div>
+      <a href="/tickets" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Lista zgłoszeń
+      </a>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-body d-flex flex-wrap gap-3 align-items-center py-3">
+        <div>
+          <span class="text-muted small d-block">Kategoria (AI)</span>
+          <strong>{{ ticket.category.name if ticket.category else "Inne" }}</strong>
+        </div>
+        <div class="vr d-none d-sm-block"></div>
+        <div>
+          <span class="text-muted small d-block">Priorytet (AI)</span>
+          <span class="badge {{ ticket.priority | priority_badge }}">
+            {{ priority_label(ticket.priority) }}
+          </span>
+        </div>
+        <div class="vr d-none d-sm-block"></div>
+        <div>
+          <span class="text-muted small d-block">Aktualny status</span>
+          <span class="badge {{ ticket.status | status_badge }}">
+            {{ status_label(ticket.status) }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm border-info mb-4">
+      <div class="card-header bg-info-subtle text-info-emphasis fw-semibold">
+        <i class="bi bi-stars me-2"></i>Proponowane rozwiązanie AI (na podstawie bazy wiedzy RAG)
+      </div>
+      <div class="card-body p-4">
+        <div style="white-space: pre-line;" class="mb-0">{{ ticket.ai_suggested_solution }}</div>
+      </div>
+    </div>
+
+    {% if ticket.status == TicketStatus.NEW and (ticket.author_id == current_user.id or current_user.role == UserRole.ADMIN) %}
+      <div class="card shadow-sm border-0 bg-white">
+        <div class="card-body p-4">
+          <h2 class="h6 mb-2">Czy powyższa instrukcja rozwiązała Twój problem?</h2>
+          <p class="text-muted small mb-3">
+            Twoje zgłoszenie zostało już bezpiecznie zapisane w systemie. Wybierz dalsze działanie:
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <form method="post" action="/tickets/{{ ticket.id }}/ai-review" class="m-0">
+              <input type="hidden" name="decision" value="helped">
+              <button type="submit" class="btn btn-success">
+                <i class="bi bi-check-circle me-1"></i>Pomogło — zamknij zgłoszenie
+              </button>
+            </form>
+
+            <form method="post" action="/tickets/{{ ticket.id }}/ai-review" class="m-0">
+              <input type="hidden" name="decision" value="escalate">
+              <button type="submit" class="btn btn-outline-primary">
+                <i class="bi bi-person-gear me-1"></i>Przekaż do serwisu
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

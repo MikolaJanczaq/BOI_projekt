@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_i18n.html" import t %}
+
+{% block title %}Nowe zgłoszenie — IT Helpdesk AI{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h1 class="h4 mb-1">Nowe zgłoszenie serwisowe</h1>
+        <p class="text-muted small mb-0">
+          Opisz problem — asystent AI automatycznie dobierze kategorię, priorytet i sprawdzi bazę wiedzy RAG.
+        </p>
+      </div>
+      <a href="/tickets" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Wróć do listy
+      </a>
+    </div>
+
+    {% if ai_provider_code == "disabled" %}
+      <div class="alert alert-warning small" role="alert">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        <strong>Tryb awaryjny AI aktywny (WNF-02):</strong> moduł AI jest wyłączony.
+        Wybierz kategorię ręcznie (lub pozostaw domyślną <em>Inne</em>), a zgłoszenie trafi bezpośrednio do kolejki serwisu.
+      </div>
+    {% endif %}
+
+    {% if error_code %}
+      <div class="alert alert-danger" role="alert">
+        <i class="bi bi-exclamation-circle me-1"></i>{{ t(error_code) }}
+      </div>
+    {% endif %}
+
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <form method="post" action="/tickets/new" data-ai-submit-form>
+          <div class="mb-3">
+            <label for="title" class="form-label fw-semibold">Temat problemu</label>
+            <input
+              type="text"
+              class="form-control"
+              id="title"
+              name="title"
+              value="{{ form_title or '' }}"
+              minlength="3"
+              maxlength="200"
+              placeholder="np. Brak dostępu do VPN firmowego po aktualizacji systemu"
+              required
+              autofocus
+            >
+            <div class="form-text">Krótki opis objawów (3–200 znaków).</div>
+          </div>
+
+          <div class="mb-3">
+            <label for="description" class="form-label fw-semibold">Szczegółowy opis problemu</label>
+            <textarea
+              class="form-control"
+              id="description"
+              name="description"
+              rows="6"
+              minlength="5"
+              maxlength="5000"
+              placeholder="Opisz kiedy wystąpił błąd, jaki komunikat się wyświetla i jakie kroki już sprawdziłeś..."
+              required
+            >{{ form_description or '' }}</textarea>
+          </div>
+
+          <div class="mb-4">
+            <label for="manual_category_id" class="form-label fw-semibold">
+              Kategoria zapasowa <span class="text-muted fw-normal">(opcjonalnie — tryb awaryjny AI)</span>
+            </label>
+            <select id="manual_category_id" name="manual_category_id" class="form-select">
+              <option value="">Automatycznie (AI) / domyślnie „Inne”</option>
+              {% for cat in categories %}
+                <option
+                  value="{{ cat.id }}"
+                  {% if form_manual_category_id == cat.id %}selected{% endif %}
+                >
+                  {{ cat.name }}
+                </option>
+              {% endfor %}
+            </select>
+            <div class="form-text">
+              Używana automatycznie tylko wtedy, gdy usługa AI jest niedostępna lub przekroczy limit czasu.
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2">
+            <a href="/tickets" class="btn btn-outline-secondary">Anuluj</a>
+            <button type="submit" class="btn btn-primary" data-submit-button>
+              <span data-label-default>
+                <i class="bi bi-send me-1"></i>Wyślij zgłoszenie
+              </span>
+              <span data-label-loading class="d-none">
+                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                Analizuję zgłoszenie przez AI i przeszukuję bazę wiedzy RAG...
+              </span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/app.js"></script>
+{% endblock %}
