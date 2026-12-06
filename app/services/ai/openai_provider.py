@@ -1,5 +1,7 @@
 """OpenAI API adapter implementing AIProvider with Structured Outputs."""
 
+from typing import Any
+
 from openai import OpenAI, OpenAIError
 from pydantic import ValidationError
 
@@ -68,12 +70,12 @@ class OpenAIProvider(AIProvider):
         try:
             completion = client.chat.completions.parse(
                 model=self._chat_model,
-                temperature=0.2,
                 response_format=AIAnalysisResult,
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
+                **self._build_completion_options(),
             )
             parsed = completion.choices[0].message.parsed
             if parsed is None:
@@ -86,6 +88,17 @@ class OpenAIProvider(AIProvider):
             similar_tickets,
         )
         return parsed
+
+    def _build_completion_options(self) -> dict[str, Any]:
+        """Return model-compatible sampling or reasoning options for Chat Completions."""
+        model = self._chat_model.strip().lower()
+        if model.startswith(("gpt-6", "gpt-5.2", "gpt-5.4")):
+            return {"reasoning_effort": "none"}
+        if model.startswith("gpt-5"):
+            return {"reasoning_effort": "minimal"}
+        if model.startswith(("o1", "o3", "o4")):
+            return {"reasoning_effort": "low"}
+        return {"temperature": 0.2}
 
     def _build_client(self) -> OpenAI:
         """Instantiate an OpenAI client with strict timeout and zero silent retries (WNF-01)."""
